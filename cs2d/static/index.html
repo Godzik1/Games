@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS 2D LAN</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #eee;
+    font-family: "Segoe UI", Tahoma, sans-serif; user-select: none; }
+  #c { display: block; width: 100vw; height: 100vh; cursor: none; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 5; }
+  .panel { background: rgba(18, 20, 24, .95); border: 1px solid #444; border-radius: 10px; padding: 18px 22px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+  h2 { margin: 0 0 12px; font-size: 22px; color: #f0b429; letter-spacing: 1px; }
+  .hint { color: #888; font-size: 13px; font-weight: normal; }
+  button { font-family: inherit; }
+  .btn { background: #2a2d33; border: 1px solid #555; color: #eee; border-radius: 5px; padding: 8px 14px;
+    cursor: pointer; font-size: 14px; }
+  .btn:hover { background: #3b4048; }
+  .btn.t { border-color: #d9a441; } .btn.ct { border-color: #4f8fe6; }
+  .btn.danger { border-color: #c0392b; color: #ff8a80; }
+  .btn.danger:hover { background: #4a1f1c; }
+
+  #join { display: flex; background: radial-gradient(circle at 50% 40%, #2b2a24, #0d0d0d); z-index: 20; }
+  #join .panel { width: 460px; text-align: center; }
+  #join h1 { margin: 0; font-size: 46px; color: #f0b429; letter-spacing: 3px; }
+  #join p { color: #aaa; margin: 4px 0 18px; }
+  #join input { width: 100%; padding: 10px; font-size: 18px; border-radius: 6px; border: 1px solid #555;
+    background: #1b1b1d; color: #fff; text-align: center; margin-bottom: 12px; }
+  #joinBtn { width: 100%; padding: 12px; font-size: 18px; font-weight: 700; border: 0; border-radius: 6px;
+    background: #d9a441; color: #111; cursor: pointer; }
+  #joinBtn:disabled { background: #555; cursor: default; }
+  #joinErr { color: #ff7b72; margin-top: 10px; min-height: 18px; }
+  .keys { text-align: left; margin-top: 16px; font-size: 13px; color: #bbb; columns: 2; column-gap: 18px; }
+  .keys div { margin: 3px 0; break-inside: avoid; }
+  kbd { background: #333; border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px;
+    font-size: 12px; font-family: inherit; color: #eee; }
+
+  #buy .panel { max-width: 96vw; max-height: 94vh; overflow-y: auto; }
+  #buy .cols { display: flex; flex-wrap: wrap; gap: 14px; }
+  #buy .col { width: 175px; }
+  #buy .col h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; color: #999; letter-spacing: 1px; }
+  .item { display: flex; justify-content: space-between; width: 100%; margin: 4px 0; padding: 9px 10px;
+    background: #2a2d33; border: 1px solid #444; color: #eee; border-radius: 5px; cursor: pointer; font-size: 14px; }
+  .item:hover:not(:disabled) { background: #35512f; border-color: #6c6; }
+  .item:disabled { opacity: .35; cursor: default; }
+  .item.owned { border-color: #f0b429; opacity: .6; }
+  .item .pr { color: #8fd18f; }
+  #buyMoney { color: #8fd18f; margin-left: 10px; }
+
+  #board .panel { min-width: min(720px, 96vw); max-width: 96vw; }
+  #board .teams { display: flex; gap: 18px; }
+  #board table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  #board th { text-align: left; color: #999; font-weight: 600; padding: 4px 6px; border-bottom: 1px solid #444; }
+  #board td { padding: 4px 6px; }
+  #board tr.me td { background: rgba(255, 255, 255, .07); }
+  #board tr.dead td { opacity: .45; }
+  #board .num { text-align: right; width: 44px; }
+  .tt { color: #d9a441; } .tct { color: #4f8fe6; }
+
+  #menu .panel { width: 420px; }
+  #menu .row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+  #menu .row > span:first-child { flex: 1; }
+  #urls a { color: #6cb6ff; }
+
+  #chatbox { position: fixed; left: 20px; bottom: 210px; display: none; z-index: 6; }
+  #chatIn { width: 380px; padding: 8px; font-size: 15px; border-radius: 5px; border: 1px solid #666;
+    background: rgba(0, 0, 0, .75); color: #fff; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="join" class="overlay">
+    <div class="panel">
+      <h1>CS 2D</h1>
+      <p>Terroryści vs Antyterroryści – gra w sieci lokalnej</p>
+      <input id="name" maxlength="16" placeholder="Twoja nazwa" autofocus>
+      <button id="joinBtn">Graj!</button>
+      <div id="joinErr"></div>
+      <div class="keys">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ruch</div>
+        <div><kbd>Shift</kbd> cichy chód</div>
+        <div><kbd>Mysz</kbd> celowanie</div>
+        <div><kbd>LPM</kbd> strzał / rzut</div>
+        <div><kbd>PPM</kbd> luneta / krótki rzut</div>
+        <div><kbd>R</kbd> przeładuj</div>
+        <div><kbd>1</kbd>–<kbd>5</kbd> <kbd>Q</kbd> <kbd>kółko</kbd> broń</div>
+        <div><kbd>4</kbd> (znowu) zmień granat</div>
+        <div><kbd>B</kbd> sklep</div>
+        <div><kbd>E</kbd> podłóż / rozbrój bombę</div>
+        <div><kbd>G</kbd> wyrzuć broń</div>
+        <div><kbd>Tab</kbd> wyniki</div>
+        <div><kbd>Enter</kbd> czat</div>
+        <div><kbd>Esc</kbd> menu (drużyna, boty)</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="buy" class="overlay">
+    <div class="panel">
+      <h2>Sklep <span id="buyMoney"></span> <span class="hint">&nbsp;B / Esc – zamknij</span></h2>
+      <div class="cols" id="buyCols"></div>
+    </div>
+  </div>
+
+  <div id="board" class="overlay">
+    <div class="panel" id="boardBody"></div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h2>Menu</h2>
+      <div class="row"><span>Drużyna</span>
+        <button class="btn t" id="toT">Terroryści</button>
+        <button class="btn ct" id="toCT">Antyterroryści</button></div>
+      <div class="row"><span>Graczy w drużynie (boty uzupełniają)</span>
+        <button class="btn" id="botsMinus">−</button><b id="botsVal">?</b>
+        <button class="btn" id="botsPlus">+</button></div>
+      <div class="row"><span>Dźwięk</span><label><input type="checkbox" id="sound" checked> włączony</label></div>
+      <div class="row"><span>Głośność</span><input type="range" id="vol" min="0" max="100" value="60"></div>
+      <div class="row"><span>Wyzeruj wynik i zacznij mecz od nowa</span>
+        <button class="btn danger" id="restart">Restart meczu</button></div>
+      <div style="margin-top:14px;color:#999;font-size:13px">Zaproś znajomych (ta sama sieć):</div>
+      <div id="urls"></div>
+      <div style="margin-top:16px;text-align:right"><button class="btn" id="menuClose">Wróć do gry</button></div>
+    </div>
+  </div>
+
+  <div id="chatbox"><input id="chatIn" maxlength="120" placeholder="Wiadomość – Enter wysyła, Esc anuluje"></div>
+  <script src="game.js"></script>
+</body>
+</html>

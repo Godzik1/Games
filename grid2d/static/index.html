@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRID 2D LAN</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #eee;
+    font-family: "Segoe UI", Tahoma, sans-serif; user-select: none; }
+  #c { display: block; width: 100vw; height: 100vh; }
+  .overlay { position: fixed; inset: 0; display: none; z-index: 5; }
+  .center { align-items: center; justify-content: center; }
+  .panel { background: rgba(16, 18, 22, .95); border: 1px solid #3a3d44; border-radius: 12px; padding: 18px 22px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 4px; color: #ff5a36; font-style: italic; }
+  h1 span { color: #fff; }
+  h3 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: #999; }
+  button { font-family: inherit; }
+  .btn { background: #2a2d33; border: 1px solid #555; color: #eee; border-radius: 6px; padding: 7px 13px;
+    cursor: pointer; font-size: 14px; }
+  .btn:hover { background: #3b4048; }
+  .btn.sel { background: #ff5a36; border-color: #ff5a36; color: #fff; }
+  kbd { background: #333; border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px;
+    font-size: 12px; font-family: inherit; color: #eee; }
+
+  #join { display: flex; background: radial-gradient(circle at 50% 40%, #2a1d18, #0b0b0c); z-index: 20; }
+  #join .panel { width: 470px; text-align: center; }
+  #join p { color: #aaa; margin: 6px 0 18px; }
+  #join input { width: 100%; padding: 10px; font-size: 18px; border-radius: 6px; border: 1px solid #555;
+    background: #1b1b1d; color: #fff; text-align: center; margin-bottom: 12px; }
+  #joinBtn { width: 100%; padding: 12px; font-size: 18px; font-weight: 700; border: 0; border-radius: 6px;
+    background: #ff5a36; color: #fff; cursor: pointer; }
+  #joinBtn:disabled { background: #555; cursor: default; }
+  #joinErr { color: #ff7b72; margin-top: 10px; min-height: 18px; }
+  .keys { text-align: left; margin-top: 14px; font-size: 13px; color: #bbb; columns: 2; }
+  .keys div { margin: 3px 0; }
+
+  #lobby { background: radial-gradient(circle at 30% 20%, #23262d, #0d0e10); overflow-y: auto; }
+  #lobby .wrap { max-width: 1250px; margin: 0 auto; padding: 18px; display: flex; gap: 18px; flex-wrap: wrap; }
+  #lobby .left { flex: 1 1 640px; }
+  #lobby .right { flex: 0 1 400px; min-width: 300px; }
+  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
+  .car { background: #1d2026; border: 2px solid #33363d; border-radius: 9px; padding: 8px 10px; cursor: pointer; }
+  .car:hover { border-color: #666; }
+  .car.sel { border-color: #ff5a36; background: #2a2020; }
+  .car canvas { display: block; margin: 0 auto 4px; }
+  .car .nm { font-weight: 700; font-size: 15px; }
+  .car .ds { font-size: 12px; color: #aaa; min-height: 30px; }
+  .bar { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #bbb; margin: 2px 0; }
+  .bar span { width: 82px; }
+  .bar i { flex: 1; height: 6px; background: #333; border-radius: 3px; position: relative; overflow: hidden; }
+  .bar i b { position: absolute; left: 0; top: 0; bottom: 0; background: #ff8a3d; border-radius: 3px; }
+  .colors { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .sw.sel { border-color: #fff; }
+  .sw.taken { opacity: .35; }
+  .tracks { display: flex; gap: 8px; flex-wrap: wrap; }
+  .trk { background: #1d2026; border: 2px solid #33363d; border-radius: 8px; padding: 6px; cursor: pointer;
+    text-align: center; font-size: 13px; width: 124px; }
+  .trk.sel { border-color: #ff5a36; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .row > span:first-child { flex: 1; }
+  .row b { min-width: 26px; text-align: center; font-size: 17px; }
+  .plist div { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #1b1d22;
+    margin-bottom: 4px; }
+  .plist .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .plist .n { flex: 1; }
+  .plist .ok { color: #6c6; font-weight: 700; }
+  .plist .no { color: #888; }
+  #readyBtn { width: 100%; padding: 14px; font-size: 20px; font-weight: 800; letter-spacing: 2px; border: 0;
+    border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; margin-top: 12px; }
+  #readyBtn.on { background: #555; }
+  #lobbyNote { color: #aaa; font-size: 13px; margin-top: 6px; text-align: center; }
+  #urls a { color: #6cb6ff; font-size: 13px; }
+
+  #results .panel { min-width: min(640px, 96vw); }
+  #results table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  #results th { text-align: left; color: #999; padding: 5px 8px; border-bottom: 1px solid #444; font-weight: 600; }
+  #results td { padding: 5px 8px; }
+  #results tr.me td { background: rgba(255, 90, 54, .18); }
+  #resNote { color: #aaa; margin-top: 10px; text-align: center; }
+
+  #menu .panel { width: 380px; }
+  #chatbox { position: fixed; left: 20px; bottom: 240px; display: none; z-index: 6; }
+  #chatIn { width: 360px; padding: 8px; font-size: 15px; border-radius: 5px; border: 1px solid #666;
+    background: rgba(0, 0, 0, .75); color: #fff; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="join" class="overlay center">
+    <div class="panel">
+      <h1>GRID <span>2D</span></h1>
+      <p>Wyścigi samochodowe w sieci lokalnej</p>
+      <input id="name" maxlength="16" placeholder="Twoja nazwa" autofocus>
+      <button id="joinBtn">Do garażu!</button>
+      <div id="joinErr"></div>
+      <div class="keys">
+        <div><kbd>W</kbd>/<kbd>↑</kbd> gaz</div>
+        <div><kbd>S</kbd>/<kbd>↓</kbd> hamulec / wsteczny</div>
+        <div><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> skręt</div>
+        <div><kbd>Spacja</kbd> ręczny (drift)</div>
+        <div><kbd>R</kbd> powrót na tor</div>
+        <div><kbd>C</kbd> zmiana kamery</div>
+        <div><kbd>Enter</kbd> czat</div>
+        <div><kbd>Esc</kbd> menu</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="lobby" class="overlay">
+    <div class="wrap">
+      <div class="left">
+        <h1>GRID <span>2D</span></h1>
+        <h3>Wybierz samochód</h3>
+        <div class="cars" id="cars"></div>
+        <h3>Kolor</h3>
+        <div class="colors" id="colors"></div>
+      </div>
+      <div class="right">
+        <h3>Tor</h3>
+        <div class="tracks" id="tracks"></div>
+        <div class="row"><span>Okrążenia</span><button class="btn" data-set="laps" data-d="-1">−</button><b id="lapsVal">3</b><button class="btn" data-set="laps" data-d="1">+</button></div>
+        <div class="row"><span>Kierowcy komputerowi</span><button class="btn" data-set="ai" data-d="-1">−</button><b id="aiVal">5</b><button class="btn" data-set="ai" data-d="1">+</button></div>
+        <div class="row"><span>Poziom rywali</span>
+          <button class="btn" data-diff="easy">Łatwy</button><button class="btn" data-diff="medium">Średni</button><button class="btn" data-diff="hard">Trudny</button></div>
+        <h3>Kierowcy w garażu</h3>
+        <div class="plist" id="plist"></div>
+        <button id="readyBtn">GOTOWY</button>
+        <div id="lobbyNote">Wyścig startuje, gdy wszyscy gracze klikną „Gotowy”.</div>
+        <h3>Zaproś znajomych (ta sama sieć)</h3>
+        <div id="urls"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="results" class="overlay center">
+    <div class="panel">
+      <h1 style="font-size:30px">WYNIKI</h1>
+      <table id="resTable"></table>
+      <div id="resNote"></div>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay center">
+    <div class="panel">
+      <h1 style="font-size:28px">Menu</h1>
+      <div class="row"><span>Dźwięk</span><label><input type="checkbox" id="sound" checked> włączony</label></div>
+      <div class="row"><span>Głośność</span><input type="range" id="vol" min="0" max="100" value="60"></div>
+      <div class="row"><span>Kamera obracana za autem (C)</span><input type="checkbox" id="rotCam"></div>
+      <div style="text-align:right;margin-top:12px"><button class="btn" id="menuClose">Wróć</button></div>
+    </div>
+  </div>
+
+  <div id="chatbox"><input id="chatIn" maxlength="120" placeholder="Wiadomość – Enter wysyła, Esc anuluje"></div>
+  <script src="game.js"></script>
+</body>
+</html>
